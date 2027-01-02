@@ -14,9 +14,32 @@ public class MainActivity extends Activity {
 
   @Override public void onCreate(Bundle b){super.onCreate(b); sp=getSharedPreferences("g",0);}
   @Override public void onResume(){super.onResume(); build(); if(ready()&&sp.getBoolean("on",true)) send(null); tick.run();}
-  @Override public void onPause(){super.onPause(); h.removeCallbacks(tick);}
+  @Override public void onPause(){super.onPause(); h.removeCallbacks(tick); h.removeCallbacks(hidePreview); hidePreview.run();}
   private final Runnable tick=new Runnable(){public void run(){status.setText(GuardService.status); h.removeCallbacks(this); h.postDelayed(this,1000);}};
   @Override public void onRequestPermissionsResult(int c,String[] p,int[] r){build(); if(ready()) send(null);}
+
+  private Card preview;
+  private final Runnable hidePreview=new Runnable(){public void run(){if(preview!=null) preview.hide();}};
+  /** Ползунок размера 50–150%; пока его двигают, внизу экрана видна сама табличка. */
+  private void sizeControl(){
+    int pct=sp.getInt("size",100);
+    final TextView label=text("Размер таблички: "+pct+"%",20);
+    SeekBar bar=new SeekBar(this); bar.setMax(20); bar.setProgress((pct-50)/5); bar.setPadding(dp(24),dp(16),dp(24),dp(16)); box.addView(bar);
+    bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+      public void onStartTrackingTouch(SeekBar s){showPreview();}
+      public void onProgressChanged(SeekBar s,int p,boolean user){
+        int v=50+p*5; sp.edit().putInt("size",v).apply(); label.setText("Размер таблички: "+v+"%");
+        if(preview!=null) preview.resize();
+      }
+      public void onStopTrackingTouch(SeekBar s){h.removeCallbacks(hidePreview); h.postDelayed(hidePreview,3000);}
+    });
+  }
+  private void showPreview(){
+    h.removeCallbacks(hidePreview);
+    if(!Settings.canDrawOverlays(this)){toast("Сначала пункт 1");return;}
+    if(preview==null){preview=new Card(this); preview.gravity=Gravity.BOTTOM;}
+    if(!preview.visible()) preview.show("FR","Франция",new java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(new java.util.Date()),sp.getInt("theme",0)==2);
+  }
 
   private boolean has(String p){return checkSelfPermission(p)==0;}
   private boolean ready(){return has(FINE)&&Settings.canDrawOverlays(this);}
@@ -26,6 +49,7 @@ public class MainActivity extends Activity {
   private void build(){
     box=new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(dp(24),dp(16),dp(24),dp(40));
     text("Граница",28); status=text(GuardService.status,18);
+    sizeControl();
     text("Разрешения (нажмите по очереди)",20);
     step(Settings.canDrawOverlays(this),"1. Показывать поверх других приложений",new Runnable(){public void run(){
       startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}});

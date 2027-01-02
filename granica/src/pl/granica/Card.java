@@ -17,6 +17,19 @@ class Card {
   private WebView v;
   Card(Context c){this.c=c; wm=(WindowManager)c.getSystemService(Context.WINDOW_SERVICE);}
   boolean visible(){return v!=null;}
+  /** Где стоит табличка: сверху, а пока настраивают размер в приложении — снизу. */
+  int gravity=Gravity.TOP;
+  private int width(){
+    float d=c.getResources().getDisplayMetrics().density;
+    int pct=c.getSharedPreferences("g",0).getInt("size",100);
+    return (int)Math.min(600*d*pct/100f,c.getResources().getDisplayMetrics().widthPixels);
+  }
+  /** Применить новый размер к уже показанной табличке. */
+  void resize(){
+    if(v==null) return;
+    WindowManager.LayoutParams p=(WindowManager.LayoutParams)v.getLayoutParams();
+    p.width=width(); p.height=(int)(p.width*0.26f); wm.updateViewLayout(v,p);
+  }
   void show(final String cc,final String name,final String time,final boolean night){
     remove();
     final WebView w=new WebView(c);
@@ -38,12 +51,12 @@ class Card {
           ||Math.hypot(e.getX()-x0,e.getY()-y0)>slop){h.removeCallbacks(held);w.evaluateJavascript("hold(false)",null);}
       return true;}});
     float d=c.getResources().getDisplayMetrics().density;
-    int wd=(int)Math.min(600*d,c.getResources().getDisplayMetrics().widthPixels);
+    int wd=width();
     WindowManager.LayoutParams p=new WindowManager.LayoutParams(wd,(int)(wd*0.26f),
       WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
       PixelFormat.TRANSLUCENT);
-    p.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL; p.y=(int)(8*d);
+    p.gravity=gravity|Gravity.CENTER_HORIZONTAL; p.y=(int)(8*d);
     w.loadUrl("file:///android_asset/card.html");
     wm.addView(w,p); v=w;
   }
